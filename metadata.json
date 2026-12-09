@@ -1,0 +1,6 @@
+{
+  "name": "Mango World – عالم المانجو",
+  "description": "An interactive bilingual educational application celebrating Ismailia mangoes, their varieties, history, economic impact, 2026 cultivation statistics, nutrition, and learning games—created by Grade 9 (G9) students at the Egyptian Japanese School in Ismailia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

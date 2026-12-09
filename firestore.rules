@@ -1,0 +1,228 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'fullName',
+        'username',
+        'email',
+        'photoDataUrl',
+        'preferredLanguage',
+        'points',
+        'correctAnswers',
+        'completedGamesCount',
+        'completedQuizzesCount',
+        'discoveredVarieties',
+        'completedActivityKeys',
+        'unlockedBadges',
+        'certificateUnlocked',
+        'certificateDate',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'fullName',
+        'username',
+        'email',
+        'photoDataUrl',
+        'preferredLanguage',
+        'points',
+        'correctAnswers',
+        'completedGamesCount',
+        'completedQuizzesCount',
+        'discoveredVarieties',
+        'completedActivityKeys',
+        'unlockedBadges',
+        'certificateUnlocked',
+        'certificateDate',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+      && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+      && data.username is string && data.username.size() >= 2 && data.username.size() <= 40 && data.username.matches('^[a-zA-Z0-9_.-]+$')
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && data.photoDataUrl is string && data.photoDataUrl.size() <= 250000
+      && data.preferredLanguage is string && data.preferredLanguage in ['en', 'ar']
+      && data.points is int && data.points >= 0 && data.points <= 1000000
+      && data.correctAnswers is int && data.correctAnswers >= 0 && data.correctAnswers <= 100000
+      && data.completedGamesCount is int && data.completedGamesCount >= 0 && data.completedGamesCount <= 10000
+      && data.completedQuizzesCount is int && data.completedQuizzesCount >= 0 && data.completedQuizzesCount <= 10000
+      && data.discoveredVarieties is list && data.discoveredVarieties.size() <= 20 && (data.discoveredVarieties.size() == 0 || data.discoveredVarieties[0] is string)
+      && data.completedActivityKeys is list && data.completedActivityKeys.size() <= 100 && (data.completedActivityKeys.size() == 0 || data.completedActivityKeys[0] is string)
+      && data.unlockedBadges is list && data.unlockedBadges.size() <= 10 && (data.unlockedBadges.size() == 0 || data.unlockedBadges[0] is string)
+      && data.certificateUnlocked is bool
+      && data.certificateDate is string && data.certificateDate.size() <= 40
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidUserActivity(data) {
+      return data.keys().hasAll([
+        'userId',
+        'activityKey',
+        'activityType',
+        'difficulty',
+        'score',
+        'pointsEarned',
+        'correctCount',
+        'totalQuestions',
+        'completionDate'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'activityKey',
+        'activityType',
+        'difficulty',
+        'score',
+        'pointsEarned',
+        'correctCount',
+        'totalQuestions',
+        'completionDate'
+      ])
+      && data.userId is string && data.userId == request.auth.uid
+      && data.activityKey is string && data.activityKey.size() >= 1 && data.activityKey.size() <= 80 && data.activityKey.matches('^[a-zA-Z0-9_:\\-]+$')
+      && data.activityType is string && data.activityType in ['guess_variety', 'true_false', 'multiple_choice', 'match_variety', 'who_am_i']
+      && data.difficulty is string && data.difficulty in ['easy', 'medium', 'hard']
+      && data.score is int && data.score >= 0 && data.score <= 1000
+      && data.pointsEarned is int && data.pointsEarned >= 0 && data.pointsEarned <= 200
+      && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 50
+      && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 50
+      && data.completionDate is timestamp;
+    }
+
+    // Connection health check document (read-only)
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // Private User Accounts (PII isolated strictly to verified owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().points == 0
+        && incoming().correctAnswers == 0
+        && incoming().completedGamesCount == 0
+        && incoming().completedQuizzesCount == 0
+        && incoming().discoveredVarieties.size() == 0
+        && incoming().completedActivityKeys.size() == 0
+        && incoming().unlockedBadges.size() == 0
+        && incoming().certificateUnlocked == false
+        && incoming().certificateDate == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update profile & preferences
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'username', 'photoDataUrl', 'preferredLanguage', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Record variety discovery & Mango Explorer badge
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'discoveredVarieties', 'unlockedBadges', 'updatedAt'
+            ])
+            && incoming().discoveredVarieties.size() >= existing().discoveredVarieties.size()
+            && incoming().unlockedBadges.size() >= existing().unlockedBadges.size()
+          )
+          ||
+          // Action 3: Award bounded gamification progress & certificate lock
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'points',
+              'correctAnswers',
+              'completedGamesCount',
+              'completedQuizzesCount',
+              'completedActivityKeys',
+              'unlockedBadges',
+              'certificateUnlocked',
+              'certificateDate',
+              'updatedAt'
+            ])
+            && incoming().points >= existing().points
+            && incoming().points <= existing().points + 200
+            && incoming().correctAnswers >= existing().correctAnswers
+            && incoming().correctAnswers <= existing().correctAnswers + 20
+            && incoming().completedGamesCount >= existing().completedGamesCount
+            && incoming().completedGamesCount <= existing().completedGamesCount + 1
+            && incoming().completedQuizzesCount >= existing().completedQuizzesCount
+            && incoming().completedQuizzesCount <= existing().completedQuizzesCount + 1
+            && incoming().completedActivityKeys.size() >= existing().completedActivityKeys.size()
+            && incoming().unlockedBadges.size() >= existing().unlockedBadges.size()
+            && (
+              existing().certificateUnlocked == false ||
+              (incoming().certificateUnlocked == true && incoming().certificateDate == existing().certificateDate)
+            )
+            && (
+              incoming().certificateUnlocked == false || incoming().points >= 500
+            )
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Immutable Completed Activity Logs
+    match /activities/{activityId} {
+      allow get: if isValidId(activityId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(activityId)
+        && isValidUserActivity(incoming())
+        && incoming().completionDate == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update, delete: if false;
+    }
+  }
+}
