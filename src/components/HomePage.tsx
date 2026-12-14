@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, ArrowLeft, BookOpen, Gamepad2, Award, BarChart3, Clock, HeartPulse, Sprout, HeadphonesIcon, Trees } from 'lucide-react';
+import { ArrowRight, ArrowLeft, BookOpen, Gamepad2, Award, BarChart3, Clock, HeartPulse, Sprout, HeadphonesIcon, Trees, MapPin, Navigation, ExternalLink } from 'lucide-react';
 import { type Language, type PageId } from '../types';
 import {
   ARABIC_INTRODUCTION_PARAGRAPHS,
@@ -14,6 +14,8 @@ import {
   NAOMI_IMAGE,
   KEITT_IMAGE,
 } from '../data/mangoes';
+import { ISMAILIA_FARMS } from '../data/farms';
+import { buildFarmDirectionsHref } from './FarmGoogleMap';
 import { MangoWorldLogo } from './MangoIllustrations';
 
 interface HomePageProps {
@@ -31,7 +33,7 @@ export function HomePage({ language, onNavigate }: HomePageProps) {
     {
       src: SALAH_HAITHAM_FARM_PHOTOS[1].src,
       titleEn: 'Lush Mango Orchard Canopy',
-      titleAr: 'بساتين المانجو في مزرعة صلاح هيثم',
+      titleAr: 'بساتين المانجو في مزرعة صلاح هيصم',
       captionEn: 'Tall mango trees shading the sunlit orchard floor in Ismailia.',
       captionAr: 'أشجار المانجو العالية وتظليلها الهادئ لأرض المزرعة في الإسماعيلية.',
     },
@@ -124,6 +126,14 @@ export function HomePage({ language, onNavigate }: HomePageProps) {
                   <Gamepad2 className="w-4 h-4" />
                   <span>{isAr ? 'العب وتعلم' : 'Play & Learn'}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('farm')}
+                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl border border-[#4F8B45]/30 bg-[#4F8B45]/10 text-[#28543A] font-semibold text-sm hover:bg-[#4F8B45] hover:text-white transition-colors"
+                >
+                  <MapPin className="w-4 h-4" />
+                  <span>{isAr ? 'اكتشف المزارع والخرائط' : 'Farms & Maps'}</span>
+                </button>
               </div>
 
               <p className="text-xs text-[#28543A]/70 pt-3 border-t border-[#28543A]/10">
@@ -141,12 +151,12 @@ export function HomePage({ language, onNavigate }: HomePageProps) {
             />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1A2B20]/85 via-[#1A2B20]/35 to-transparent p-6 sm:p-8 text-white">
               <p className="text-xs font-medium text-[#FFC928] mb-1">
-                {isAr ? 'مزرعة صلاح هيثم · محافظة الإسماعيلية' : 'Salah Haitham Farm · Ismailia Governorate'}
+                {isAr ? 'مزرعة صلاح هيصم · محافظة الإسماعيلية' : 'Salah Haisam Farm · Ismailia Governorate'}
               </p>
               <p className="text-sm sm:text-base font-medium leading-snug">
                 {isAr
-                  ? 'أشجار المانجو وخطوط الزراعة والري الحديث في مزرعة صلاح هيثم بالإسماعيلية.'
-                  : 'Mango trees, cultivated rows, and drip irrigation at Salah Haitham Farm in Ismailia.'}
+                  ? 'أشجار المانجو وخطوط الزراعة والري الحديث في مزرعة صلاح هيصم بالإسماعيلية.'
+                  : 'Mango trees, cultivated rows, and drip irrigation at Salah Haisam Farm in Ismailia.'}
               </p>
             </div>
           </div>
@@ -179,7 +189,7 @@ export function HomePage({ language, onNavigate }: HomePageProps) {
               <div className="rounded-2xl overflow-hidden border border-[#28543A]/10 bg-[#FFF9E9]">
                 <img
                   src={HARVEST_BASKETS_IMAGE}
-                  alt={isAr ? 'الضيافة الريفية في مزرعة صلاح هيثم بالإسماعيلية' : 'Countryside hospitality at Salah Haitham Farm in Ismailia'}
+                  alt={isAr ? 'الضيافة الريفية في مزرعة صلاح هيصم بالإسماعيلية' : 'Countryside hospitality at Salah Haisam Farm in Ismailia'}
                   referrerPolicy="no-referrer"
                   className="w-full h-48 object-cover"
                 />
@@ -250,6 +260,103 @@ export function HomePage({ language, onNavigate }: HomePageProps) {
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* Explore Mango Farms in Ismailia Showcase */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="bg-gradient-to-br from-[#FFFDF5] via-[#FFF6DA] to-[#EDF6E8] border border-[#28543A]/12 rounded-3xl p-6 sm:p-8 space-y-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#4F8B45]/15 text-[#28543A] text-xs font-bold mb-2">
+                <Trees className="w-3.5 h-3.5 text-[#4F8B45]" />
+                <span>{isAr ? 'السياحة الزراعية في الإسماعيلية' : 'Ismailia Mango Agritourism'}</span>
+              </div>
+              <h2 className="font-display font-bold text-2xl sm:text-3xl text-[#28543A]">
+                {t.farmTitle}
+              </h2>
+              <p className="text-sm sm:text-base text-[#28543A]/75 mt-1 max-w-3xl">
+                {t.farmSubtitle}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('farm')}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#28543A] text-white text-sm font-bold hover:bg-[#1f422d] transition-colors shrink-0 self-start md:self-auto"
+            >
+              <span>{isAr ? 'استعراض المزارع والخرائط' : 'Explore All 3 Farms'}</span>
+              <ArrowIcon className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {ISMAILIA_FARMS.map((farm) => {
+              const photo = farm.photos[0];
+              return (
+                <div
+                  key={farm.id}
+                  className="bg-white border border-[#28543A]/12 rounded-2xl overflow-hidden flex flex-col justify-between shadow-2xs"
+                >
+                  <div>
+                    <div className="aspect-[16/10] bg-[#FFF9E9] overflow-hidden relative">
+                      {photo ? (
+                        <img
+                          src={photo.src}
+                          alt={isAr ? farm.nameAr : farm.nameEn}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-[#FFF9E9] via-[#FFF0C4] to-[#E8F4E3] flex flex-col items-center justify-center p-4 text-center">
+                          <Trees className="w-10 h-10 text-[#4F8B45] mb-1.5" />
+                          <span className="text-xs font-bold text-[#28543A]">
+                            {isAr ? 'صور المزرعة قيد التوثيق' : 'Photos Pending Verification'}
+                          </span>
+                        </div>
+                      )}
+                      <span className="absolute top-2.5 start-2.5 px-2.5 py-1 rounded-full bg-[#28543A]/85 text-[#FFC928] text-[11px] font-bold">
+                        {isAr ? farm.badgeTextAr : farm.badgeTextEn}
+                      </span>
+                    </div>
+
+                    <div className="p-4 space-y-2">
+                      <div>
+                        <h3 className="font-display font-bold text-lg text-[#28543A]">
+                          {isAr ? farm.nameAr : farm.nameEn}
+                        </h3>
+                        <p className="text-xs font-semibold text-[#4F8B45]">
+                          {isAr ? farm.nameEn : farm.nameAr}
+                        </p>
+                      </div>
+                      <p className="text-xs sm:text-sm text-[#1A2B20]/80 leading-relaxed line-clamp-3">
+                        {isAr ? farm.introAr : farm.introEn}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="px-4 pb-4 pt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('farm')}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#4F8B45] text-white text-xs font-bold hover:bg-[#3f7237] transition-colors"
+                    >
+                      <MapPin className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'الخريطة والمعرض' : 'Map & Gallery'}</span>
+                    </button>
+                    <a
+                      href={buildFarmDirectionsHref(farm, null)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-[#FFC928] text-[#28543A] text-xs font-bold hover:bg-[#f5be18] transition-colors"
+                    >
+                      <Navigation className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'الاتجاهات' : 'Directions'}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </section>
 

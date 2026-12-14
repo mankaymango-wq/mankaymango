@@ -1,8 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Award, Lock, CheckCircle2, Printer, Download, ShieldCheck } from 'lucide-react';
+import { Lock, CheckCircle2, Printer, Download } from 'lucide-react';
 import { type Language, type BadgeId, type UserAccountDoc } from '../types';
 import { UI_TEXT } from '../data/translations';
 import { MangoWorldLogo } from './MangoIllustrations';
+import {
+  BadgeMedallionSvg,
+  CertificateCornerOrnament,
+  CertificateGoldSealSvg,
+  CertificateRibbonDivider,
+  drawRichCertificateCanvasPng,
+} from './CertificateArtwork';
 
 interface RewardsPageProps {
   language: Language;
@@ -126,90 +133,8 @@ export function RewardsPage({ language, account, guestProgress }: RewardsPagePro
     }, 60);
   };
 
-  const renderCertificateCanvasPng = (opts: {
-    filename: string;
-    heading: string;
-    subHeading: string;
-    recipient: string;
-    bodyLine: string;
-    dateStr: string;
-    accentColor: string;
-  }) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1400;
-    canvas.height = 980;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    // Cream parchment background
-    ctx.fillStyle = '#FFF9E9';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Outer & inner decorative borders
-    ctx.strokeStyle = '#28543A';
-    ctx.lineWidth = 14;
-    ctx.strokeRect(36, 36, canvas.width - 72, canvas.height - 72);
-
-    ctx.strokeStyle = opts.accentColor;
-    ctx.lineWidth = 5;
-    ctx.strokeRect(58, 58, canvas.width - 116, canvas.height - 116);
-
-    // Brand Header
-    ctx.fillStyle = '#4F8B45';
-    ctx.font = 'bold 28px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('MANKAY🥭MANGO', canvas.width / 2, 145);
-
-    ctx.fillStyle = '#28543A';
-    ctx.font = 'bold 52px sans-serif';
-    ctx.fillText(opts.heading, canvas.width / 2, 230);
-
-    ctx.fillStyle = opts.accentColor === '#28543A' ? '#FF9638' : opts.accentColor;
-    ctx.font = 'bold 34px sans-serif';
-    ctx.fillText(opts.subHeading, canvas.width / 2, 295);
-
-    ctx.fillStyle = '#1A2B20';
-    ctx.font = '26px sans-serif';
-    ctx.fillText('This official certificate is proudly awarded to', canvas.width / 2, 385);
-
-    // Recipient Name with subtle framing lines
-    ctx.strokeStyle = 'rgba(40, 84, 58, 0.22)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(320, 415);
-    ctx.lineTo(1080, 415);
-    ctx.moveTo(320, 505);
-    ctx.lineTo(1080, 505);
-    ctx.stroke();
-
-    ctx.fillStyle = '#28543A';
-    ctx.font = 'bold 52px sans-serif';
-    ctx.fillText(opts.recipient, canvas.width / 2, 476);
-
-    ctx.fillStyle = '#1A2B20';
-    ctx.font = '24px sans-serif';
-    ctx.fillText(opts.bodyLine, canvas.width / 2, 575);
-
-    ctx.fillStyle = '#4F8B45';
-    ctx.font = '24px sans-serif';
-    ctx.fillText(`Date of Award: ${opts.dateStr}`, canvas.width / 2, 650);
-
-    ctx.fillStyle = '#28543A';
-    ctx.font = 'bold 23px sans-serif';
-    ctx.fillText(
-      'Prepared by Grade 9 (G9) Students · Egyptian Japanese School – Ismailia',
-      canvas.width / 2,
-      840
-    );
-
-    const link = document.createElement('a');
-    link.download = opts.filename;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
-  };
-
   const handleDownloadBadgeCertificatePng = (badge: BadgeDef) => {
-    renderCertificateCanvasPng({
+    drawRichCertificateCanvasPng({
       filename: `${badge.id}-certificate.png`,
       heading: 'CERTIFICATE OF BADGE HONOUR',
       subHeading: `BADGE: ${badge.titleEn.toUpperCase()}`,
@@ -221,12 +146,12 @@ export function RewardsPage({ language, account, guestProgress }: RewardsPagePro
   };
 
   const handleDownloadMasterCertificatePng = () => {
-    renderCertificateCanvasPng({
+    drawRichCertificateCanvasPng({
       filename: 'mango-master-certificate.png',
       heading: 'CERTIFICATE OF ACHIEVEMENT',
       subHeading: 'TITLE: MANGO MASTER',
       recipient: fullName,
-      bodyLine: `has achieved ${points} points in MANKAY🥭MANGO and earned the title of Mango Master.`,
+      bodyLine: `has achieved ${points} points in MANKAY MANGO and earned the title of Mango Master.`,
       dateStr: certDate,
       accentColor: '#FFC928',
     });
@@ -337,56 +262,61 @@ export function RewardsPage({ language, account, guestProgress }: RewardsPagePro
               <article
                 key={badge.id}
                 id={domId}
-                className={`relative rounded-3xl p-4 transition-all ${
+                className={`relative rounded-3xl p-3.5 sm:p-4 transition-all overflow-hidden ${
                   isActivePrint ? 'printable-certificate-active' : ''
                 } ${
                   unlocked
-                    ? 'bg-[#FFF9E9] border-4 border-[#28543A] shadow-md'
+                    ? 'bg-gradient-to-br from-[#FFF9E9] via-[#FFF4D1] to-[#ECF5E6] border-4 border-[#28543A] shadow-md'
                     : 'bg-stone-100 border-2 border-dashed border-stone-300 text-stone-500'
                 }`}
               >
-                {/* Inner decorative certificate frame */}
+                {/* Inner ornate certificate frame with 4 corner botanical ornaments */}
                 <div
-                  className={`rounded-2xl border-2 p-5 sm:p-6 flex flex-col justify-between gap-4 h-full ${
-                    unlocked ? 'border-[#FFC928] bg-[#FFFDF7]' : 'border-stone-200 bg-stone-50/70'
+                  className={`relative rounded-2xl border-2 p-5 sm:p-7 flex flex-col justify-between gap-4 h-full overflow-hidden ${
+                    unlocked ? 'border-[#FFC928] bg-[#FFFDF8]/95' : 'border-stone-200 bg-stone-50/80'
                   }`}
                 >
+                  <CertificateCornerOrnament corner="tl" accentHex={badge.accentHex} muted={!unlocked} />
+                  <CertificateCornerOrnament corner="tr" accentHex={badge.accentHex} muted={!unlocked} />
+                  <CertificateCornerOrnament corner="bl" accentHex={badge.accentHex} muted={!unlocked} />
+                  <CertificateCornerOrnament corner="br" accentHex={badge.accentHex} muted={!unlocked} />
+
+                  {/* Subtle dashed inner guilloche line */}
+                  <div
+                    className="pointer-events-none absolute inset-3 rounded-xl border border-dashed"
+                    style={{ borderColor: unlocked ? `${badge.accentHex}55` : 'rgba(168,162,158,0.35)' }}
+                  />
+
                   {/* Certificate Top Bar */}
-                  <div className="flex items-center justify-between gap-3 border-b border-[#28543A]/12 pb-3">
+                  <div className="relative z-10 flex items-center justify-between gap-3 border-b border-[#28543A]/12 pb-3 pt-1 px-2">
                     <div className="flex items-center gap-2.5">
-                      <MangoWorldLogo className={`w-8 h-8 ${unlocked ? '' : 'grayscale opacity-50'}`} />
+                      <MangoWorldLogo className={`w-9 h-9 ${unlocked ? '' : 'grayscale opacity-50'}`} />
                       <div className="text-start">
                         <div className="font-display font-bold text-xs text-[#28543A]">
                           MANKAY🥭MANGO
                         </div>
-                        <div className="text-[10px] font-semibold tracking-wider text-[#4F8B45]">
+                        <div className="text-[10px] font-bold tracking-wider text-[#4F8B45]">
                           {isAr ? 'شهادة وسام استحقاق وتقدير' : 'CERTIFICATE OF BADGE HONOUR'}
                         </div>
                       </div>
                     </div>
 
                     {unlocked ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#4F8B45]/12 text-[#28543A] text-[11px] font-bold">
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#4F8B45]/15 border border-[#4F8B45]/30 text-[#28543A] text-[11px] font-bold">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#4F8B45]" />
                         <span>{isAr ? 'مفتوح' : 'Earned'}</span>
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-200 text-stone-600 text-[11px] font-semibold">
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-stone-200 text-stone-600 text-[11px] font-semibold">
                         <Lock className="w-3 h-3" />
                         <span>{isAr ? 'مقفل' : 'Locked'}</span>
                       </span>
                     )}
                   </div>
 
-                  {/* Certificate Center Body */}
-                  <div className="text-center space-y-3 py-1">
-                    <div
-                      className={`w-14 h-14 rounded-2xl mx-auto flex items-center justify-center shadow-sm ${
-                        unlocked ? badge.sealBg : 'bg-stone-200 text-stone-400'
-                      }`}
-                    >
-                      {unlocked ? <ShieldCheck className="w-7 h-7" /> : <Award className="w-7 h-7" />}
-                    </div>
+                  {/* Certificate Center Body with Custom Medallion & Mango Ribbon */}
+                  <div className="relative z-10 text-center space-y-2.5 py-2 px-2">
+                    <BadgeMedallionSvg badgeId={badge.id} unlocked={unlocked} />
 
                     <h3
                       className={`font-display font-bold text-xl sm:text-2xl ${
@@ -396,22 +326,24 @@ export function RewardsPage({ language, account, guestProgress }: RewardsPagePro
                       {isAr ? badge.titleAr : badge.titleEn}
                     </h3>
 
-                    <p className="text-xs text-[#28543A]/70">
+                    <CertificateRibbonDivider accentHex={badge.accentHex} muted={!unlocked} />
+
+                    <p className="text-xs text-[#28543A]/75">
                       {isAr ? 'يُمنح هذا الوسام التقديري إلى:' : 'This badge certificate is proudly awarded to'}
                     </p>
 
                     <div
-                      className={`font-display font-bold text-xl sm:text-2xl py-2 px-4 border-y mx-auto max-w-sm ${
+                      className={`font-display font-bold text-xl sm:text-2xl py-2 px-5 rounded-xl border mx-auto max-w-sm shadow-2xs ${
                         unlocked
-                          ? 'text-[#FF9638] border-[#28543A]/15'
-                          : 'text-stone-400 border-stone-200'
+                          ? 'text-[#E66424] bg-gradient-to-r from-[#FFF9E9] via-white to-[#FFF9E9] border-[#FFC928]/60'
+                          : 'text-stone-400 bg-stone-100/60 border-stone-200'
                       }`}
                     >
                       {fullName}
                     </div>
 
                     <p
-                      className={`text-xs sm:text-sm leading-relaxed max-w-md mx-auto ${
+                      className={`text-xs sm:text-sm leading-relaxed max-w-md mx-auto pt-1 ${
                         unlocked ? 'text-[#1A2B20]/85' : 'text-stone-500'
                       }`}
                     >
@@ -419,15 +351,24 @@ export function RewardsPage({ language, account, guestProgress }: RewardsPagePro
                     </p>
                   </div>
 
-                  {/* Certificate Footer & Actions */}
-                  <div className="pt-3 border-t border-[#28543A]/12 flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-[11px] text-[#28543A]/70 text-start">
-                      <div>{t.credits}</div>
+                  {/* Certificate Footer, Gold Seal & Actions */}
+                  <div className="relative z-10 pt-3 border-t border-[#28543A]/12 flex flex-wrap items-center justify-between gap-3 px-2">
+                    <div className="flex items-center gap-3">
                       {unlocked && (
-                        <div className="font-mono-num text-[#4F8B45] font-semibold mt-0.5">
-                          {isAr ? `تاريخ المنح: ${certDate}` : `Awarded: ${certDate}`}
-                        </div>
+                        <CertificateGoldSealSvg
+                          label="EJS · G9"
+                          accentHex={badge.accentHex}
+                          sizeClass="w-12 h-14"
+                        />
                       )}
+                      <div className="text-[11px] text-[#28543A]/75 text-start">
+                        <div className="font-medium">{t.credits}</div>
+                        {unlocked && (
+                          <div className="font-mono-num text-[#4F8B45] font-bold mt-0.5">
+                            {isAr ? `تاريخ المنح: ${certDate}` : `Awarded: ${certDate}`}
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     {unlocked ? (
@@ -493,61 +434,94 @@ export function RewardsPage({ language, account, guestProgress }: RewardsPagePro
         {certUnlocked ? (
           <div
             id="mango-master-certificate"
-            className={`bg-[#FFF9E9] border-8 border-[#28543A] rounded-3xl p-8 sm:p-12 text-center space-y-5 shadow-md ${
+            className={`relative bg-gradient-to-br from-[#FFF9E9] via-[#FFF1C7] to-[#E9F5E3] border-8 border-[#28543A] rounded-3xl p-4 sm:p-6 shadow-lg overflow-hidden ${
               activePrintTarget === 'mango-master-certificate' ? 'printable-certificate-active' : ''
             }`}
           >
-            <div className="flex items-center justify-center gap-3">
-              <MangoWorldLogo className="w-12 h-12" />
-              <span className="font-display font-bold text-xl text-[#28543A]">
-                MANKAY🥭MANGO
-              </span>
+            <div className="relative rounded-2xl border-4 border-[#FFC928] bg-[#FFFDF8]/95 p-6 sm:p-12 text-center space-y-5 overflow-hidden">
+              <CertificateCornerOrnament corner="tl" accentHex="#FFC928" />
+              <CertificateCornerOrnament corner="tr" accentHex="#FFC928" />
+              <CertificateCornerOrnament corner="bl" accentHex="#FFC928" />
+              <CertificateCornerOrnament corner="br" accentHex="#FFC928" />
+
+              {/* Subtle dashed royal inner border */}
+              <div className="pointer-events-none absolute inset-4 rounded-xl border-2 border-dashed border-[#4F8B45]/25" />
+
+              <div className="relative z-10 flex items-center justify-center gap-3">
+                <MangoWorldLogo className="w-12 h-12" />
+                <span className="font-display font-bold text-xl text-[#28543A]">
+                  MANKAY🥭MANGO
+                </span>
+              </div>
+
+              <div className="relative z-10">
+                <BadgeMedallionSvg badgeId="mango_master" unlocked={true} />
+              </div>
+
+              <div className="relative z-10 inline-block px-5 py-1.5 rounded-full bg-[#FFC928]/25 border border-[#FFC928] text-xs font-bold text-[#28543A] tracking-wider">
+                {isAr ? 'شهادة إنجاز وتفوق معتمدة' : 'OFFICIAL CERTIFICATE OF ACHIEVEMENT'}
+              </div>
+
+              <h3 className="relative z-10 font-display font-bold text-3xl sm:text-5xl text-[#28543A]">
+                Mango Master
+              </h3>
+
+              <CertificateRibbonDivider accentHex="#FF9638" />
+
+              <p className="relative z-10 text-sm sm:text-base text-[#1A2B20]/80">
+                {isAr ? 'تُمنح هذه الشهادة التقديرية بكل فخر إلى:' : 'This grand certificate is proudly awarded to'}
+              </p>
+
+              <div className="relative z-10 font-display font-bold text-2xl sm:text-4xl text-[#E66424] py-3 px-6 rounded-2xl bg-gradient-to-r from-[#FFF9E9] via-white to-[#FFF9E9] border-2 border-[#FFC928]/70 max-w-lg mx-auto shadow-xs">
+                {fullName}
+              </div>
+
+              <div className="relative z-10 flex flex-wrap items-center justify-center gap-6 text-sm text-[#28543A] pt-1">
+                <span className="px-4 py-1.5 rounded-xl bg-[#FFF9E9] border border-[#28543A]/15">
+                  {isAr ? 'مجموع النقاط:' : 'Total Points:'}{' '}
+                  <strong className="font-mono-num text-[#E66424]">{points}</strong>
+                </span>
+                <span className="px-4 py-1.5 rounded-xl bg-[#FFF9E9] border border-[#28543A]/15">
+                  {isAr ? 'تاريخ الإنجاز:' : 'Achievement Date:'}{' '}
+                  <strong className="font-mono-num text-[#4F8B45]">{certDate}</strong>
+                </span>
+              </div>
+
+              <div className="relative z-10 pt-4 border-t border-[#28543A]/15 flex flex-col sm:flex-row items-center justify-between gap-4 max-w-2xl mx-auto">
+                <div className="text-xs text-[#28543A]/80 text-center sm:text-start space-y-1">
+                  <div className="font-bold text-[#28543A]">
+                    {isAr ? 'المدرسة المصرية اليابانية بالإسماعيلية' : 'Egyptian Japanese School – Ismailia'}
+                  </div>
+                  <div>{t.credits}</div>
+                </div>
+                <CertificateGoldSealSvg label="MASTER · 500" accentHex="#FFC928" sizeClass="w-18 h-20" />
+              </div>
             </div>
-
-            <div className="text-xs font-semibold text-[#4F8B45] tracking-wider">
-              {isAr ? 'شهادة إنجاز معتمدة' : 'CERTIFICATE OF ACHIEVEMENT'}
-            </div>
-
-            <h3 className="font-display font-bold text-3xl sm:text-4xl text-[#28543A]">
-              Mango Master
-            </h3>
-
-            <p className="text-sm sm:text-base text-[#1A2B20]/80">
-              {isAr ? 'تُمنح هذه الشهادة إلى:' : 'This certificate is proudly awarded to'}
-            </p>
-
-            <div className="font-display font-bold text-2xl sm:text-4xl text-[#FF9638] py-2 border-y border-[#28543A]/15 max-w-md mx-auto">
-              {fullName}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-6 text-sm text-[#28543A]">
-              <span>
-                {isAr ? 'مجموع النقاط:' : 'Total Points:'}{' '}
-                <strong className="font-mono-num">{points}</strong>
-              </span>
-              <span>
-                {isAr ? 'تاريخ الإنجاز:' : 'Achievement Date:'}{' '}
-                <strong className="font-mono-num">{certDate}</strong>
-              </span>
-            </div>
-
-            <p className="text-xs text-[#28543A]/75 pt-4">
-              {t.credits}
-            </p>
           </div>
         ) : (
-          <div className="bg-white border border-[#28543A]/12 rounded-3xl p-8 text-center space-y-3">
-            <Lock className="w-8 h-8 text-[#28543A]/40 mx-auto" />
-            <p className="font-display font-bold text-lg text-[#28543A]">
-              {isAr
-                ? `تبقى لك ${Math.max(0, 500 - points)} نقطة لفتح الشهادة تلقائيًا`
-                : `${Math.max(0, 500 - points)} more points needed to automatically unlock your certificate`}
-            </p>
-            <p className="text-sm text-[#28543A]/70">
-              {isAr
-                ? 'العب المستويات وأجب عن الاختبارات لجمع النقاط وفتح شهادة خبير المانجو باسمك.'
-                : 'Play the game levels and quizzes to reach 500 points and unlock your printable Mango Master certificate.'}
-            </p>
+          <div className="relative bg-gradient-to-br from-white via-[#FFFDF7] to-[#FFF6DB] border-2 border-dashed border-[#FFC928] rounded-3xl p-8 sm:p-10 text-center space-y-4 overflow-hidden">
+            <CertificateCornerOrnament corner="tl" accentHex="#FFC928" muted />
+            <CertificateCornerOrnament corner="tr" accentHex="#FFC928" muted />
+            <CertificateCornerOrnament corner="bl" accentHex="#FFC928" muted />
+            <CertificateCornerOrnament corner="br" accentHex="#FFC928" muted />
+
+            <div className="relative z-10 space-y-3">
+              <BadgeMedallionSvg badgeId="mango_master" unlocked={false} />
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#28543A]/10 text-[#28543A] text-xs font-bold">
+                <Lock className="w-3.5 h-3.5" />
+                <span>{isAr ? 'مقفلة حتى 500 نقطة' : 'Locked until 500 points'}</span>
+              </div>
+              <p className="font-display font-bold text-lg sm:text-xl text-[#28543A]">
+                {isAr
+                  ? `تبقى لك ${Math.max(0, 500 - points)} نقطة لفتح الشهادة تلقائيًا`
+                  : `${Math.max(0, 500 - points)} more points needed to automatically unlock your certificate`}
+              </p>
+              <p className="text-sm text-[#28543A]/75 max-w-xl mx-auto">
+                {isAr
+                  ? 'العب المستويات وأجب عن الاختبارات لجمع النقاط وفتح شهادة خبير المانجو المزيّنة باسمك.'
+                  : 'Play the game levels and quizzes to reach 500 points and unlock your illustrated printable Mango Master certificate.'}
+              </p>
+            </div>
           </div>
         )}
       </section>

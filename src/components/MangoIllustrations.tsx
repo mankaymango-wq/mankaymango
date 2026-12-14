@@ -1,40 +1,16 @@
 import React from 'react';
 import { type MangoVariety } from '../data/mangoes';
 
+export const APP_LOGO_IMAGE = '/assets/aistudio/mango_05e1f5f8.JPG';
+
 export function MangoWorldLogo({ className = 'w-9 h-9' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id="mw-mango-grad" x1="14" y1="12" x2="50" y2="56" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFC928" />
-          <stop offset="55%" stopColor="#FF9638" />
-          <stop offset="100%" stopColor="#E66424" />
-        </linearGradient>
-        <linearGradient id="mw-leaf-grad" x1="28" y1="6" x2="52" y2="24" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#4F8B45" />
-          <stop offset="100%" stopColor="#28543A" />
-        </linearGradient>
-      </defs>
-      {/* Mango fruit */}
-      <path
-        d="M34 15C22 15 14 24 14 35C14 47 22 56 32 56C41 56 49 48 50 37C51 25 45 15 34 15Z"
-        fill="url(#mw-mango-grad)"
-      />
-      {/* Highlight */}
-      <path
-        d="M23 24C20 28 19 35 21 41"
-        stroke="#FFF9E9"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeOpacity="0.65"
-      />
-      {/* Stem & Leaf */}
-      <path d="M33 15C33 10 35 7 38 5" stroke="#28543A" strokeWidth="2.8" strokeLinecap="round" />
-      <path
-        d="M34 14C39 7 49 7 53 13C47 19 39 19 34 14Z"
-        fill="url(#mw-leaf-grad)"
-      />
-    </svg>
+    <img
+      src={APP_LOGO_IMAGE}
+      alt="MANKAY🥭MANGO Logo"
+      referrerPolicy="no-referrer"
+      className={`${className} rounded-full object-cover shadow-sm border border-[#FFC928]/45 bg-white`}
+    />
   );
 }
 
