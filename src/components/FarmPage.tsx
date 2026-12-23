@@ -37,6 +37,7 @@ import {
   type VerifiedFarmPlace,
   buildFarmDirectionsHref,
 } from './FarmGoogleMap';
+import { FarmEducationalVideoPlayer } from './FarmEducationalVideo';
 
 function ActivityIcon({ icon }: { icon: FarmActivityItem['icon'] }) {
   switch (icon) {
@@ -482,6 +483,16 @@ export function FarmPage({ language }: { language: Language }) {
                     </div>
                   </div>
                 </div>
+
+                {/* Inline Educational Video (shown inside Salah Heisam's existing card) */}
+                {farm.educationalVideo && (
+                  <FarmEducationalVideoPlayer
+                    video={farm.educationalVideo}
+                    language={language}
+                    farmNameAr={farm.nameAr}
+                    farmNameEn={farm.nameEn}
+                  />
+                )}
 
                 {/* Farm Photo Gallery */}
                 <div className="space-y-4 pt-2 border-t border-[#28543A]/10">

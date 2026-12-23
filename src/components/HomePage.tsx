@@ -17,6 +17,7 @@ import {
 import { ISMAILIA_FARMS } from '../data/farms';
 import { buildFarmDirectionsHref } from './FarmGoogleMap';
 import { MangoWorldLogo } from './MangoIllustrations';
+import { MankayMangoVlogSection } from './MankayMangoVlogSection';
 
 interface HomePageProps {
   language: Language;
@@ -224,6 +225,9 @@ export function HomePage({ language, onNavigate }: HomePageProps) {
           </div>
         </div>
       </section>
+
+      {/* MANKAY MANGO VLOG Featured Video Section */}
+      <MankayMangoVlogSection language={language} />
 
       {/* Cheerful Mango Photography Showcase */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

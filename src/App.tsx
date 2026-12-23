@@ -49,18 +49,55 @@ export default function App() {
     return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
   }, []);
 
-  // Local session progress when browsing before signing in
-  const [guestProgress, setGuestProgress] = useState({
-    points: 0,
-    completedGamesCount: 0,
-    completedQuizzesCount: 0,
-    correctAnswers: 0,
-    discoveredVarieties: [] as string[],
-    completedActivityKeys: [] as string[],
-    unlockedBadges: [] as BadgeId[],
-    certificateUnlocked: false,
-    certificateDate: '',
+  // Local session progress when browsing before signing in (persisted safely in localStorage)
+  const [guestProgress, setGuestProgress] = useState(() => {
+    const empty = {
+      points: 0,
+      completedGamesCount: 0,
+      completedQuizzesCount: 0,
+      correctAnswers: 0,
+      discoveredVarieties: [] as string[],
+      completedActivityKeys: [] as string[],
+      unlockedBadges: [] as BadgeId[],
+      certificateUnlocked: false,
+      certificateDate: '',
+    };
+    try {
+      const raw = localStorage.getItem('mankay_mango_guest_progress_v1');
+      if (!raw) return empty;
+      const parsed = JSON.parse(raw) as Partial<typeof empty>;
+      return {
+        points: typeof parsed.points === 'number' && Number.isFinite(parsed.points) ? Math.max(0, Math.floor(parsed.points)) : 0,
+        completedGamesCount: typeof parsed.completedGamesCount === 'number' ? Math.max(0, Math.floor(parsed.completedGamesCount)) : 0,
+        completedQuizzesCount: typeof parsed.completedQuizzesCount === 'number' ? Math.max(0, Math.floor(parsed.completedQuizzesCount)) : 0,
+        correctAnswers: typeof parsed.correctAnswers === 'number' ? Math.max(0, Math.floor(parsed.correctAnswers)) : 0,
+        discoveredVarieties: Array.isArray(parsed.discoveredVarieties) ? parsed.discoveredVarieties.filter((x): x is string => typeof x === 'string') : [],
+        completedActivityKeys: Array.isArray(parsed.completedActivityKeys) ? parsed.completedActivityKeys.filter((x): x is string => typeof x === 'string') : [],
+        unlockedBadges: Array.isArray(parsed.unlockedBadges)
+          ? parsed.unlockedBadges.filter(
+              (x): x is BadgeId =>
+                x === 'mango_beginner' ||
+                x === 'mango_explorer' ||
+                x === 'mango_expert' ||
+                x === 'ismailia_ambassador' ||
+                x === 'mango_master'
+            )
+          : [],
+        certificateUnlocked: Boolean(parsed.certificateUnlocked),
+        certificateDate: typeof parsed.certificateDate === 'string' ? parsed.certificateDate : '',
+      };
+    } catch {
+      return empty;
+    }
   });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('mankay_mango_guest_progress_v1', JSON.stringify(guestProgress));
+    } catch {
+      // Ignore storage quota or privacy-mode errors
+    }
+  }, [guestProgress]);
 
   // Sync HTML dir and lang attributes immediately on language switch
   useEffect(() => {
@@ -166,37 +203,70 @@ export default function App() {
     correctCount: number;
     totalQuestions: number;
     isIsmailiaChallenge: boolean;
-  }): Promise<{ pointsEarned: number; bonusAwarded: boolean; passed: boolean }> => {
+  }): Promise<{
+    pointsEarned: number;
+    bonusAwarded: boolean;
+    passed: boolean;
+    newTotalPoints: number;
+    newlyUnlockedBadges: BadgeId[];
+    certificateJustUnlocked: boolean;
+    saveWarning?: string;
+  }> => {
     const baseState = account ?? guestProgress;
     const activityKey = `${result.activityType}:${result.difficulty}`;
     const alreadyCompleted = baseState.completedActivityKeys.includes(activityKey);
 
-    // Authoritative score calculation via server endpoint
-    const scoreRes = await fetch('/api/gamification/score', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        activityType: result.activityType,
-        difficulty: result.difficulty,
-        correctCount: result.correctCount,
-        totalQuestions: result.totalQuestions,
-        alreadyCompleted,
-      }),
-    });
+    const safeTotal = Math.max(1, Math.min(20, Math.floor(Number(result.totalQuestions) || 1)));
+    const safeCorrect = Math.max(0, Math.min(safeTotal, Math.floor(Number(result.correctCount) || 0)));
 
-    const scored = (await scoreRes.json()) as {
-      totalPointsEarned: number;
-      bonusAwarded: boolean;
-      passed?: boolean;
-    };
+    // Authoritative fallback matching server.ts formula in case API is unreachable
+    const fallbackPassed = safeCorrect >= Math.ceil(safeTotal / 2);
+    const fallbackBonus =
+      !alreadyCompleted && fallbackPassed
+        ? result.activityType === 'multiple_choice'
+          ? 50
+          : 20
+        : 0;
+    const fallbackPoints = Math.min(200, safeCorrect * 10 + fallbackBonus);
 
-    const passed =
-      typeof scored.passed === 'boolean'
-        ? scored.passed
-        : result.correctCount >= Math.ceil(result.totalQuestions / 2);
-    const pointsEarned = scored.totalPointsEarned ?? 0;
+    let passed = fallbackPassed;
+    let pointsEarned = fallbackPoints;
+    let bonusAwarded = fallbackBonus > 0;
+
+    try {
+      const scoreRes = await fetch('/api/gamification/score', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          activityType: result.activityType,
+          difficulty: result.difficulty,
+          correctCount: safeCorrect,
+          totalQuestions: safeTotal,
+          alreadyCompleted,
+        }),
+      });
+
+      if (scoreRes.ok) {
+        const contentType = scoreRes.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const scored = (await scoreRes.json()) as {
+            totalPointsEarned?: number;
+            bonusAwarded?: boolean;
+            passed?: boolean;
+          };
+          if (typeof scored.passed === 'boolean') passed = scored.passed;
+          if (typeof scored.totalPointsEarned === 'number' && Number.isFinite(scored.totalPointsEarned)) {
+            pointsEarned = scored.totalPointsEarned;
+          }
+          if (typeof scored.bonusAwarded === 'boolean') bonusAwarded = scored.bonusAwarded;
+        }
+      }
+    } catch {
+      // Use identical local score calculation when API endpoint is unavailable
+    }
+
     const nextPoints = baseState.points + pointsEarned;
-    const nextCorrect = baseState.correctAnswers + result.correctCount;
+    const nextCorrect = baseState.correctAnswers + safeCorrect;
     const isQuiz = result.activityType === 'multiple_choice';
     const nextGamesCount = baseState.completedGamesCount + (passed && !isQuiz ? 1 : 0);
     const nextQuizzesCount = baseState.completedQuizzesCount + (passed && isQuiz ? 1 : 0);
@@ -205,6 +275,7 @@ export default function App() {
         ? baseState.completedActivityKeys
         : [...baseState.completedActivityKeys, activityKey];
 
+    const existingBadges = new Set<BadgeId>(baseState.unlockedBadges);
     const nextBadges = computeUnlockedBadges({
       existing: baseState.unlockedBadges,
       completedQuizzesCount: nextQuizzesCount,
@@ -212,36 +283,63 @@ export default function App() {
       isIsmailiaChallenge: result.isIsmailiaChallenge && passed,
       points: nextPoints,
     });
+    const newlyUnlockedBadges = nextBadges.filter((b) => !existingBadges.has(b));
 
     const certUnlocked = baseState.certificateUnlocked || nextPoints >= 500;
+    const certificateJustUnlocked = !baseState.certificateUnlocked && certUnlocked;
     const certDate =
       baseState.certificateDate ||
       (certUnlocked ? new Date().toISOString().slice(0, 10) : '');
 
+    let saveWarning: string | undefined;
+
     if (firebaseUser && firebaseUser.emailVerified && account) {
-      await saveGamificationProgress(
-        firebaseUser.uid,
-        {
-          points: nextPoints,
-          correctAnswers: nextCorrect,
-          completedGamesCount: nextGamesCount,
-          completedQuizzesCount: nextQuizzesCount,
-          completedActivityKeys: nextKeys,
-          unlockedBadges: nextBadges,
-          certificateUnlocked: certUnlocked,
-          certificateDate: certDate,
-        },
-        {
-          userId: firebaseUser.uid,
-          activityKey,
-          activityType: result.activityType,
-          difficulty: result.difficulty,
-          score: result.correctCount * 10,
-          pointsEarned,
-          correctCount: result.correctCount,
-          totalQuestions: result.totalQuestions,
-        }
-      );
+      try {
+        await saveGamificationProgress(
+          firebaseUser.uid,
+          {
+            points: nextPoints,
+            correctAnswers: nextCorrect,
+            completedGamesCount: nextGamesCount,
+            completedQuizzesCount: nextQuizzesCount,
+            completedActivityKeys: nextKeys,
+            unlockedBadges: nextBadges,
+            certificateUnlocked: certUnlocked,
+            certificateDate: certDate,
+          },
+          {
+            userId: firebaseUser.uid,
+            activityKey,
+            activityType: result.activityType,
+            difficulty: result.difficulty,
+            score: safeCorrect * 10,
+            pointsEarned,
+            correctCount: safeCorrect,
+            totalQuestions: safeTotal,
+          }
+        );
+      } catch (err) {
+        console.error('Could not sync game progress to cloud; saved locally instead.', err);
+        saveWarning =
+          language === 'ar'
+            ? 'تم عرض نتيجتك وحفظها محليًا على هذا الجهاز، لكن تعذرت المزامنة مع السحابة الآن.'
+            : 'Your score was calculated and saved on this device, but cloud sync failed right now.';
+        setAccount((prev) =>
+          prev
+            ? {
+                ...prev,
+                points: nextPoints,
+                correctAnswers: nextCorrect,
+                completedGamesCount: nextGamesCount,
+                completedQuizzesCount: nextQuizzesCount,
+                completedActivityKeys: nextKeys,
+                unlockedBadges: nextBadges,
+                certificateUnlocked: certUnlocked,
+                certificateDate: certDate,
+              }
+            : prev
+        );
+      }
     } else {
       setGuestProgress((prev) => ({
         ...prev,
@@ -256,7 +354,15 @@ export default function App() {
       }));
     }
 
-    return { pointsEarned, bonusAwarded: Boolean(scored.bonusAwarded), passed };
+    return {
+      pointsEarned,
+      bonusAwarded,
+      passed,
+      newTotalPoints: nextPoints,
+      newlyUnlockedBadges,
+      certificateJustUnlocked,
+      saveWarning,
+    };
   };
 
   const t = UI_TEXT[language];
@@ -313,7 +419,12 @@ export default function App() {
             <GamesPage
               language={language}
               completedActivityKeys={activeStats.completedActivityKeys}
+              userPoints={activeStats.points}
+              unlockedBadgesCount={activeStats.unlockedBadges.length}
+              completedQuizzesCount={activeStats.completedQuizzesCount}
+              discoveredVarietiesCount={activeStats.discoveredVarieties.length}
               isSignedIn={Boolean(firebaseUser)}
+              onNavigate={handleNavigate}
               onCompleteActivity={handleCompleteActivity}
             />
           )}

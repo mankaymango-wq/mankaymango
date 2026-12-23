@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -15,8 +15,11 @@ import {
   ArrowRight,
   ArrowLeft,
   Star,
+  Award,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
-import { type Language, type ActivityType, type Difficulty } from '../types';
+import { type Language, type PageId, type BadgeId, type ActivityType, type Difficulty } from '../types';
 import { UI_TEXT } from '../data/translations';
 import { MANGO_VARIETIES } from '../data/mangoes';
 import {
@@ -28,17 +31,38 @@ import {
 } from '../data/gamesData';
 import { VarietyBotanicalArt } from './MangoIllustrations';
 
+const BADGE_LABELS: Record<BadgeId, { en: string; ar: string }> = {
+  mango_beginner: { en: 'Mango Beginner', ar: 'وسام مبتدئ المانجو' },
+  mango_explorer: { en: 'Mango Explorer', ar: 'وسام مستكشف المانجو' },
+  mango_expert: { en: 'Mango Expert', ar: 'وسام خبير الأصناف' },
+  ismailia_ambassador: { en: 'Ismailia Ambassador', ar: 'وسام سفير الإسماعيلية' },
+  mango_master: { en: 'Mango Master', ar: 'وسام سيد المانجو' },
+};
+
 interface GamesPageProps {
   language: Language;
   completedActivityKeys: string[];
+  userPoints: number;
+  unlockedBadgesCount: number;
+  completedQuizzesCount: number;
+  discoveredVarietiesCount: number;
   isSignedIn: boolean;
+  onNavigate: (page: PageId) => void;
   onCompleteActivity: (result: {
     activityType: ActivityType;
     difficulty: Difficulty;
     correctCount: number;
     totalQuestions: number;
     isIsmailiaChallenge: boolean;
-  }) => Promise<{ pointsEarned: number; bonusAwarded: boolean; passed: boolean }>;
+  }) => Promise<{
+    pointsEarned: number;
+    bonusAwarded: boolean;
+    passed: boolean;
+    newTotalPoints: number;
+    newlyUnlockedBadges: BadgeId[];
+    certificateJustUnlocked: boolean;
+    saveWarning?: string;
+  }>;
 }
 
 const LEVELS: Array<{
@@ -87,12 +111,18 @@ function shuffleArray<T>(arr: T[]): T[] {
 export function GamesPage({
   language,
   completedActivityKeys,
+  userPoints,
+  unlockedBadgesCount,
+  completedQuizzesCount,
+  discoveredVarietiesCount,
   isSignedIn,
+  onNavigate,
   onCompleteActivity,
 }: GamesPageProps) {
   const t = UI_TEXT[language];
   const isAr = language === 'ar';
   const NextArrow = isAr ? ArrowLeft : ArrowRight;
+  const stageRef = useRef<HTMLElement | null>(null);
 
   const [selectedGame, setSelectedGame] = useState<ActivityType>('guess_variety');
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
@@ -113,7 +143,12 @@ export function GamesPage({
     pointsEarned: number;
     bonusAwarded: boolean;
     passed: boolean;
+    newTotalPoints: number;
+    newlyUnlockedBadges: BadgeId[];
+    certificateJustUnlocked: boolean;
+    saveWarning?: string;
   } | null>(null);
+  const [finishError, setFinishError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Match game state
@@ -200,6 +235,7 @@ export function GamesPage({
     setFeedback(null);
     setRevealedClues(1);
     setFinishedResult(null);
+    setFinishError(null);
     setSelectedMatchVariety(null);
     setMatchedIds([]);
     setMatchMistakes(0);
@@ -208,7 +244,9 @@ export function GamesPage({
   };
 
   const finishSession = async (finalCorrect: number, totalQuestions: number, isIsmailia: boolean) => {
+    if (submitting) return;
     setSubmitting(true);
+    setFinishError(null);
     try {
       const outcome = await onCompleteActivity({
         activityType: selectedGame,
@@ -223,6 +261,40 @@ export function GamesPage({
         pointsEarned: outcome.pointsEarned,
         bonusAwarded: outcome.bonusAwarded,
         passed: outcome.passed,
+        newTotalPoints: outcome.newTotalPoints,
+        newlyUnlockedBadges: outcome.newlyUnlockedBadges,
+        certificateJustUnlocked: outcome.certificateJustUnlocked,
+        saveWarning: outcome.saveWarning,
+      });
+      setTimeout(() => {
+        stageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 50);
+    } catch (err) {
+      console.error('Failed to finish game session:', err);
+      const safeTotal = Math.max(1, totalQuestions);
+      const safeCorrect = Math.max(0, Math.min(safeTotal, finalCorrect));
+      const fallbackPassed = safeCorrect >= Math.ceil(safeTotal / 2);
+      const fallbackBonus =
+        !alreadyCompleted && fallbackPassed
+          ? selectedGame === 'multiple_choice'
+            ? 50
+            : 20
+          : 0;
+      const fallbackPoints = Math.min(200, safeCorrect * 10 + fallbackBonus);
+      setFinishError(
+        isAr
+          ? 'حدث خطأ أثناء حفظ النتيجة، لكن تم عرض نتيجتك أدناه.'
+          : 'Could not save your score automatically, so your result is shown below.'
+      );
+      setFinishedResult({
+        correctCount: safeCorrect,
+        totalQuestions: safeTotal,
+        pointsEarned: fallbackPoints,
+        bonusAwarded: fallbackBonus > 0,
+        passed: fallbackPassed,
+        newTotalPoints: userPoints + fallbackPoints,
+        newlyUnlockedBadges: [],
+        certificateJustUnlocked: userPoints < 500 && userPoints + fallbackPoints >= 500,
       });
     } finally {
       setSubmitting(false);
@@ -272,8 +344,10 @@ export function GamesPage({
 
   const getVariety = (id: string) => MANGO_VARIETIES.find((v) => v.id === id);
 
+  const certPointsPct = Math.min(100, Math.round((userPoints / 500) * 100));
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 pb-24 space-y-8">
       <header className="border-b border-[#28543A]/12 pb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#4F8B45] mb-1">
@@ -309,11 +383,97 @@ export function GamesPage({
         </div>
       </header>
 
+      {/* Clear Guide: How to Earn Points & Unlock Certificates */}
+      <section className="rounded-3xl bg-gradient-to-br from-[#FFF9E9] via-white to-[#4F8B45]/8 border border-[#28543A]/15 p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 text-xs font-bold text-[#FF9638]">
+              <Award className="w-4 h-4" />
+              <span>
+                {isAr ? 'كيف تجمع النقاط وتحصل على الشهادات؟' : 'How to Earn Points & Unlock Certificates'}
+              </span>
+            </div>
+            <h2 className="font-display font-bold text-lg sm:text-xl text-[#28543A]">
+              {userPoints >= 500
+                ? isAr
+                  ? 'مبروك! لقد فتحت شهادة سيد المانجو الرسمية'
+                  : 'Congratulations! Your Mango Master Certificate is unlocked!'
+                : isAr
+                  ? `متبقي لك ${500 - userPoints} نقطة للحصول على شهادة سيد المانجو`
+                  : `${500 - userPoints} more points to unlock the Mango Master Certificate`}
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('rewards')}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#28543A] text-white text-xs sm:text-sm font-semibold hover:bg-[#1f422d] transition-colors cursor-pointer shrink-0"
+          >
+            <Trophy className="w-4 h-4 text-[#FFC928]" />
+            <span>
+              {isAr
+                ? `عرض شهاداتي ومكافآتي (${unlockedBadgesCount})`
+                : `View My Certificates (${unlockedBadgesCount})`}
+            </span>
+          </button>
+        </div>
+
+        {/* Live 500-point progress bar */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#28543A]">
+            <span>{isAr ? 'نقاطك الحالية نحو الشهادة الكبرى' : 'Your Points Toward Mango Master Certificate'}</span>
+            <span className="font-mono-num">{userPoints} / 500 pts ({certPointsPct}%)</span>
+          </div>
+          <div className="h-3 rounded-full bg-white border border-[#28543A]/15 overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-[#FFC928] via-[#FF9638] to-[#4F8B45] transition-all duration-500"
+              style={{ width: `${certPointsPct}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Simple 3-step visual breakdown */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="p-3.5 rounded-2xl bg-white border border-[#28543A]/10 space-y-1">
+            <div className="font-bold text-[#28543A]">
+              {isAr ? '1. أجب على الأسئلة' : '1. Play & Answer Correctly'}
+            </div>
+            <p className="text-[#28543A]/75 leading-relaxed">
+              {isAr
+                ? 'كل إجابة صحيحة أو مطابقة صحيحة تمنحك +10 نقاط فورًا عند إنهاء المستوى.'
+                : 'Every correct answer or match pair earns +10 points when you finish the level.'}
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-white border border-[#28543A]/10 space-y-1">
+            <div className="font-bold text-[#28543A]">
+              {isAr ? '2. اجتز المستويات (50%+)' : '2. Pass Levels (50%+ Score)'}
+            </div>
+            <p className="text-[#28543A]/75 leading-relaxed">
+              {isAr
+                ? 'عند اجتياز أي مستوى للمرة الأولى تحصل على مكافأة +20 نقطة، أو +50 نقطة في اختبار الاختيار المتعدد!'
+                : 'Passing a level for the first time awards +20 bonus pts, or +50 bonus pts in the Multiple Choice Quiz!'}
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-white border border-[#28543A]/10 space-y-1">
+            <div className="font-bold text-[#28543A]">
+              {isAr ? '3. افتح شهادات الأوسمة والماستر' : '3. Unlock Badge & Master Certificates'}
+            </div>
+            <p className="text-[#28543A]/75 leading-relaxed">
+              {isAr
+                ? `اختبار 1 (${completedQuizzesCount}/1) لمبتدئ المانجو · 5 أصناف (${discoveredVarietiesCount}/5) للمستكشف · 3 اختبارات (${completedQuizzesCount}/3) للخبير · تحدي الإسماعيلية للسفير · 500 نقطة للشهادة الكبرى.`
+                : `1 quiz (${completedQuizzesCount}/1) = Beginner · 5 varieties (${discoveredVarietiesCount}/5) = Explorer · 3 quizzes (${completedQuizzesCount}/3) = Expert · Ismailia challenge = Ambassador · 500 pts = Master Certificate.`}
+            </p>
+          </div>
+        </div>
+      </section>
+
       {!isSignedIn && (
         <div className="p-4 rounded-2xl bg-[#FFC928]/20 border border-[#FFC928]/50 text-sm text-[#28543A]">
           {isAr
-            ? 'ملاحظة: يمكنك اللعب واجتياز المستويات الآن، ولحفظ النقاط والمستويات والأوسمة والشهادات في السحابة يُرجى تسجيل الدخول من صفحة حسابي.'
-            : 'Tip: You can play and unlock levels right away! Sign in on the My Account page to permanently save your levels, points, badge certificates, and certificate.'}
+            ? 'ملاحظة: يتم حفظ نقاطك ومستوياتك الآن على هذا الجهاز تلقائيًا. ولحفظها في السحابة والوصول إليها من أي جهاز يُرجى تسجيل الدخول من صفحة حسابي.'
+            : 'Note: Your points and unlocked certificates are saved automatically on this device. Sign in on My Account to sync your progress to the cloud across devices.'}
         </div>
       )}
 
@@ -451,9 +611,9 @@ export function GamesPage({
       </section>
 
       {/* Active Game Stage */}
-      <section className="bg-white border border-[#28543A]/12 rounded-3xl p-6 sm:p-8">
+      <section ref={stageRef} className="bg-white border border-[#28543A]/12 rounded-3xl p-6 sm:p-8 scroll-mt-24">
         {finishedResult ? (
-          <div className="max-w-lg mx-auto text-center space-y-5 py-6">
+          <div className="max-w-xl mx-auto text-center space-y-5 py-6">
             <div
               className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto ${
                 finishedResult.passed
@@ -481,7 +641,14 @@ export function GamesPage({
               </h2>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 text-sm">
+            {(finishError || finishedResult.saveWarning) && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{finishError || finishedResult.saveWarning}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-3 text-sm">
               <div className="p-4 rounded-2xl bg-[#FFF9E9]">
                 <div className="text-xs text-[#28543A]/70">{isAr ? 'الإجابات الصحيحة' : 'Score'}</div>
                 <div className="font-mono-num font-bold text-2xl text-[#28543A] mt-1">
@@ -489,12 +656,65 @@ export function GamesPage({
                 </div>
               </div>
               <div className="p-4 rounded-2xl bg-[#4F8B45]/10">
-                <div className="text-xs text-[#28543A]/70">{isAr ? 'النقاط المكتسبة' : 'Points Earned'}</div>
+                <div className="text-xs text-[#28543A]/70">{isAr ? 'النقاط المكتسبة' : 'Earned'}</div>
                 <div className="font-mono-num font-bold text-2xl text-[#4F8B45] mt-1">
                   +{finishedResult.pointsEarned}
                 </div>
               </div>
+              <div className="p-4 rounded-2xl bg-[#FFC928]/20">
+                <div className="text-xs text-[#28543A]/70">{isAr ? 'إجمالي نقاطك' : 'Total Points'}</div>
+                <div className="font-mono-num font-bold text-2xl text-[#28543A] mt-1">
+                  {finishedResult.newTotalPoints}
+                </div>
+              </div>
             </div>
+
+            {/* Certificate Progress Bar on Result Screen */}
+            <div className="p-4 rounded-2xl bg-[#FFF9E9]/80 border border-[#28543A]/12 text-start space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#28543A]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Award className="w-4 h-4 text-[#FF9638]" />
+                  <span>
+                    {finishedResult.newTotalPoints >= 500
+                      ? isAr
+                        ? 'تم فتح شهادة سيد المانجو!'
+                        : 'Mango Master Certificate Unlocked!'
+                      : isAr
+                        ? 'التقدم نحو شهادة سيد المانجو'
+                        : 'Progress to Mango Master Certificate'}
+                  </span>
+                </span>
+                <span className="font-mono-num">{Math.min(500, finishedResult.newTotalPoints)} / 500</span>
+              </div>
+              <div className="h-2.5 rounded-full bg-white border border-[#28543A]/12 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-[#FFC928] via-[#FF9638] to-[#4F8B45] transition-all duration-500"
+                  style={{ width: `${Math.min(100, Math.round((finishedResult.newTotalPoints / 500) * 100))}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Newly Unlocked Badge Notice */}
+            {(finishedResult.newlyUnlockedBadges.length > 0 || finishedResult.certificateJustUnlocked) && (
+              <div className="p-4 rounded-2xl bg-[#4F8B45]/12 border border-[#4F8B45]/35 text-sm text-[#28543A] space-y-2">
+                <div className="font-bold flex items-center justify-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#FF9638]" />
+                  <span>
+                    {isAr ? 'تم فتح شهادة/وسام جديد!' : 'New Badge Certificate Unlocked!'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {finishedResult.newlyUnlockedBadges.map((bId) => (
+                    <span
+                      key={bId}
+                      className="px-3 py-1 rounded-full bg-white border border-[#4F8B45]/30 text-xs font-bold text-[#28543A]"
+                    >
+                      🏅 {isAr ? BADGE_LABELS[bId].ar : BADGE_LABELS[bId].en}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <p className="text-xs text-[#28543A]/75 leading-relaxed">
               {!finishedResult.passed
@@ -519,7 +739,7 @@ export function GamesPage({
                 <button
                   type="button"
                   onClick={() => resetGame(selectedGame, nextLevelMeta.difficulty)}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#FFC928] text-[#1A2B20] font-bold text-sm hover:bg-[#f5be18] transition-colors"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#FFC928] text-[#1A2B20] font-bold text-sm hover:bg-[#f5be18] transition-colors cursor-pointer"
                 >
                   <span>
                     {isAr
@@ -531,8 +751,18 @@ export function GamesPage({
               )}
               <button
                 type="button"
+                onClick={() => onNavigate('rewards')}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#4F8B45] text-white font-semibold text-sm hover:bg-[#3f7136] transition-colors cursor-pointer"
+              >
+                <Award className="w-4 h-4" />
+                <span>
+                  {isAr ? 'عرض شهاداتي ومكافآتي' : 'View My Certificates'}
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={() => resetGame(selectedGame, difficulty)}
-                className="px-6 py-3 rounded-xl bg-[#28543A] text-white font-semibold text-sm hover:bg-[#1f422d] transition-colors"
+                className="px-6 py-3 rounded-xl bg-[#28543A] text-white font-semibold text-sm hover:bg-[#1f422d] transition-colors cursor-pointer"
               >
                 {finishedResult.passed
                   ? isAr
@@ -896,19 +1126,30 @@ export function GamesPage({
                   </span>
                 </div>
                 <p className="text-sm leading-relaxed">{feedback.explanation}</p>
+                {finishError && (
+                  <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                    {finishError}
+                  </div>
+                )}
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={handleNextQuestion}
-                  className="px-5 py-2.5 rounded-xl bg-[#28543A] text-white text-sm font-semibold hover:bg-[#1f422d] transition-colors"
+                  className="relative z-10 inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-xl bg-[#28543A] text-white text-sm font-semibold hover:bg-[#1f422d] disabled:opacity-70 disabled:cursor-wait cursor-pointer transition-colors shadow-sm"
                 >
-                  {currentIndex + 1 >= activeQuestions.length
-                    ? isAr
-                      ? 'عرض النتيجة النهائية'
-                      : 'Finish & See Score'
-                    : isAr
-                      ? 'السؤال التالي'
-                      : 'Next Question'}
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>{isAr ? 'جارٍ حساب النتيجة...' : 'Calculating Score...'}</span>
+                    </>
+                  ) : currentIndex + 1 >= activeQuestions.length ? (
+                    <>
+                      <Trophy className="w-4 h-4 text-[#FFC928]" />
+                      <span>{isAr ? 'عرض النتيجة النهائية' : 'Finish & See Score'}</span>
+                    </>
+                  ) : (
+                    <span>{isAr ? 'السؤال التالي' : 'Next Question'}</span>
+                  )}
                 </button>
               </div>
             )}

@@ -17,6 +17,16 @@ export interface FarmContactInfo {
   isContactVerified: boolean;
 }
 
+export interface FarmEducationalVideo {
+  videoUrl: string;
+  thumbnailUrl?: string;
+  durationLabel?: string;
+  titleEn: string;
+  titleAr: string;
+  descriptionEn: string;
+  descriptionAr: string;
+}
+
 export interface IsmailiaFarm {
   id: 'salah_heisam' | 'shagie' | 'ahmed_tolba';
   nameAr: string;
@@ -30,6 +40,7 @@ export interface IsmailiaFarm {
   badgeTextEn: string;
   photos: FarmPhoto[];
   hasCategoryFilters: boolean;
+  educationalVideo?: FarmEducationalVideo;
   activities: FarmActivityItem[];
   activitiesNoteAr?: string;
   activitiesNoteEn?: string;
@@ -113,6 +124,17 @@ export const ISMAILIA_FARMS: IsmailiaFarm[] = [
     badgeTextEn: 'Field-Documented · 22 Real Photos',
     photos: SALAH_HAITHAM_FARM_PHOTOS,
     hasCategoryFilters: true,
+    educationalVideo: {
+      videoUrl: '/assets/aistudio/WhatsApp_Video_2026-12-23_at_3.47.28_PM_5788dea1.mp4',
+      thumbnailUrl: '/assets/salah_farm_video_poster.jpg',
+      durationLabel: '02:07',
+      titleEn: 'Day in the Mango Farm · Educational Tour',
+      titleAr: 'يوم داخل مزرعة صلاح هيصم · جولة تعليمية',
+      descriptionEn:
+        'Follow Grade 9 students through Salah Heisam Farm in Ismailia as they explore the mango trees, interview the farm hosts, experience traditional clay-oven baking, taste fresh mango juice, and document authentic rural farm activities.',
+      descriptionAr:
+        'تابع جولة طلاب الصف التاسع داخل مزرعة صلاح هيصم بالإسماعيلية لاستكشاف أشجار المانجو، وإجراء لقاءات مع أصحاب المزرعة، وتجربة الخبز في الفرن البلدي، وتذوق عصير المانجو الطازج، وتوثيق الأنشطة الريفية والزراعية.',
+    },
     activities: [
       {
         id: 'sh-orchard',
