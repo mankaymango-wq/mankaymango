@@ -1,6 +1,10 @@
 import React, { useRef, useState } from 'react';
-import { Clapperboard, Play, Clock, MapPin, Film, RotateCcw, Video } from 'lucide-react';
+import { Clapperboard, Play, Clock, MapPin, Film, RotateCcw, Video, ExternalLink } from 'lucide-react';
 import { type Language } from '../types';
+
+const VLOG_OUTRO_START_SECONDS = 136; // 02:16
+const VLOG_OUTRO_DOMAIN = 'mankaymango.vercel.app';
+const VLOG_OUTRO_URL = 'https://mankaymango.vercel.app';
 
 export interface VlogChapter {
   id: string;
@@ -75,6 +79,13 @@ export const FEATURED_VLOG: FeaturedVlogConfig = {
       titleEn: 'Behind the Scenes & Our App',
       titleAr: 'رسالتنا من المزرعة والتعريف بالتطبيق',
     },
+    {
+      id: 'outro_link',
+      timeSeconds: VLOG_OUTRO_START_SECONDS,
+      timeLabel: '02:16',
+      titleEn: 'Visit mankaymango.vercel.app',
+      titleAr: 'زوروا موقعنا mankaymango.vercel.app',
+    },
   ],
 };
 
@@ -99,9 +110,12 @@ export function MankayMangoVlogSection({
   const [isPlayingStarted, setIsPlayingStarted] = useState(false);
   const [hasLoadError, setHasLoadError] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
+  const [hasEnded, setHasEnded] = useState(false);
 
   const hasVideo = Boolean(vlog.videoUrl && vlog.videoUrl.trim().length > 0) && !hasLoadError;
   const isEmbed = hasVideo && isExternalEmbedUrl(vlog.videoUrl);
+  const showOutroLink =
+    hasVideo && !isEmbed && isPlayingStarted && (hasEnded || currentTime >= VLOG_OUTRO_START_SECONDS);
 
   const activeChapterId = (() => {
     let active = vlog.chapters[0]?.id ?? '';
@@ -116,6 +130,7 @@ export function MankayMangoVlogSection({
   const startPlayback = (seekSeconds?: number) => {
     if (!hasVideo) return;
     setIsPlayingStarted(true);
+    setHasEnded(false);
 
     if (isEmbed) return;
 
@@ -141,6 +156,7 @@ export function MankayMangoVlogSection({
 
   const handleChapterClick = (timeSeconds: number) => {
     if (!hasVideo) return;
+    setHasEnded(false);
     if (!isPlayingStarted) {
       startPlayback(timeSeconds);
       return;
@@ -262,12 +278,48 @@ export function MankayMangoVlogSection({
                       controls={isPlayingStarted}
                       playsInline
                       preload="metadata"
-                      onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+                      onTimeUpdate={(e) => {
+                        const t = e.currentTarget.currentTime;
+                        setCurrentTime(t);
+                        if (hasEnded && t < e.currentTarget.duration - 0.5) {
+                          setHasEnded(false);
+                        }
+                      }}
+                      onSeeked={(e) => {
+                        const t = e.currentTarget.currentTime;
+                        setCurrentTime(t);
+                        if (t < VLOG_OUTRO_START_SECONDS) {
+                          setHasEnded(false);
+                        }
+                      }}
+                      onPlay={() => setHasEnded(false)}
+                      onEnded={() => setHasEnded(true)}
                       onError={() => setHasLoadError(true)}
                       className={`absolute inset-0 w-full h-full object-contain bg-[#1A2B20] ${
                         isPlayingStarted ? 'opacity-100' : 'opacity-0 pointer-events-none'
                       }`}
                     />
+
+                    {/* Large Clickable Outro Link Overlay from 02:16 until the end */}
+                    {showOutroLink && (
+                      <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-4 pb-12 sm:pb-16 bg-gradient-to-t from-[#1A2B20]/70 via-[#1A2B20]/45 to-[#1A2B20]/35">
+                        <a
+                          href={VLOG_OUTRO_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          dir="ltr"
+                          className="pointer-events-auto group inline-flex flex-col items-center gap-2 sm:gap-3 rounded-3xl bg-[#1A2B20]/88 backdrop-blur-md border-2 border-[#FFC928] px-6 py-4 sm:px-10 sm:py-6 shadow-2xl hover:bg-[#28543A] hover:scale-[1.03] transition-all text-center max-w-full"
+                        >
+                          <span className="text-[11px] sm:text-sm font-semibold text-[#FFC928] tracking-wide">
+                            {isAr ? 'زوروا موقع MANKAY MANGO الآن' : 'Visit MANKAY MANGO Now'}
+                          </span>
+                          <span className="font-display font-extrabold text-xl sm:text-4xl lg:text-5xl text-white tracking-tight break-all sm:break-normal inline-flex items-center gap-2 sm:gap-3">
+                            <span>{VLOG_OUTRO_DOMAIN}</span>
+                            <ExternalLink className="w-5 h-5 sm:w-8 sm:h-8 text-[#FFC928] shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                          </span>
+                        </a>
+                      </div>
+                    )}
 
                     {/* Attractive Thumbnail & Play Button Overlay */}
                     {!isPlayingStarted && (
